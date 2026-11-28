@@ -1,0 +1,9 @@
+# Example sequence. One step per line:
+#   <scene>  <fade secs>  <hold secs>
+# The fade runs first, then the scene holds. 'blackout' is a built-in scene.
+# Put 'loop' as the last line to repeat forever (until 'stop').
+warm      2    3
+red       1    2
+blue      1    2
+blackout  2    1
+loop

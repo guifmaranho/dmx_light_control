@@ -1,0 +1,5 @@
+# Example: dim warm white (1=dimmer 2=red 3=green 4=blue)
+1 60%
+2 255
+3 160
+4 60
