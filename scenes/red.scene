@@ -1,5 +1,5 @@
-# Example scene for a 4-channel light at DMX address 1: 1=dimmer 2=red 3=green 4=blue
-# Format: <channels> <value>      channels: 5  1-4  1,3,7      value: 0-255 or 0%-100%
-# Channels not listed go to 0 when the scene loads.
-1 255
-2 255
+# Example: every light red.
+# Lines can be  <lights> <function> <value>  (lights from fixtures.txt)
+#          or   <channels> <value>           (raw DMX channels)
+# Anything not listed goes to 0 when the scene loads. 'color' also turns dimmers up.
+all color red

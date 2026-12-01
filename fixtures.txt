@@ -1,0 +1,38 @@
+# Light setup for dmx.py. Edit freely, then type 'reload' in the console (or restart).
+#
+#   type    <name> <functions...>          what each channel does, in channel order
+#   fixture <name> <type> <address>        one line per light; set the light to this address
+#   group   <name> <members...>            lights, types or earlier groups
+#
+# Names start with a letter and use letters, digits, - and _.  'all' is built in.
+# Any function name works; 'color' understands red, green, blue, white and dimmer.
+
+# ---- Types ----
+type rgb3    red green blue
+type rgb5    dimmer red green blue strobe
+type rgbw6   dimmer red green blue white strobe
+
+# ---- Lights ----
+# 6 x 3-channel lights at 1-18
+fixture a1  rgb3  1
+fixture a2  rgb3  4
+fixture a3  rgb3  7
+fixture a4  rgb3  10
+fixture a5  rgb3  13
+fixture a6  rgb3  16
+
+# 2 x 5-channel lights at 21-30
+fixture b1  rgb5  21
+fixture b2  rgb5  26
+
+# 4 x 6-channel lights at 31-54
+fixture c1  rgbw6 31
+fixture c2  rgbw6 67
+fixture c3  rgbw6 43
+fixture c4  rgbw6 49
+
+# ---- Groups ----
+# Example groups: rename or replace them to match where the lights are placed.
+group odd      a1 a3 a5 c1 c3
+group even     a2 a4 a6 c2 c4
+group dimmable rgb5 rgbw6

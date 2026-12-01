@@ -1,0 +1,7 @@
+# Chase across channels 2, 3, 4: each step fades one channel from 20 up to 255 over
+# 5 seconds while the previous one fades back down to 20 (a crossfade).
+# Hold is 0, so the next fade starts as soon as one finishes.
+chase_ch2  5  0
+chase_ch3  5  0
+chase_ch4  5  0
+loop

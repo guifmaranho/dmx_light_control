@@ -1,0 +1,3 @@
+# Chase step: channel 3 full, channels 2 and 4 at the low level (used by chase.seq)
+2 255
+2,4 20

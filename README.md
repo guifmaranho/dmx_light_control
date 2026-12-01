@@ -99,6 +99,7 @@ on each light: some go dark, some hold their last look.
 | `play <name>` | Run a sequence in the background | `play demo` |
 | `stop` | Stop the running sequence | `stop` |
 | `list` | List available scenes and sequences | `list` |
+| `fixtures`, `reload`, `show <lights>` | See [Light commands](#light-commands) | `fixtures` |
 | `help` | Show the command summary | `help` |
 | `quit` | Black out and exit (`exit` and `q` also work) | `quit` |
 
@@ -145,15 +146,19 @@ A scene is a saved look: a value for each channel. Scenes are text files ending 
 
 ### Scene file format
 
-One `<channels> <value>` pair per line, written the same way as in `set`. Text after
-`#` is a comment.
+Each line is one of:
+
+- `<lights> <function> <value>`, using names from `fixtures.txt` (see
+  [Using several lights](#using-several-lights)), including `<lights> color <color>`.
+- `<channels> <value>`, raw DMX channels written the same way as in `set`.
+
+Text after `#` is a comment.
 
 ```
 # scenes/warm.scene
-1 60%       # dimmer
-2 255       # red
-3 160       # green
-4 60        # blue
+all color warm          # every light warm white
+dimmable dimmer 60%     # then the dimmers down to 60%
+30 128                  # a raw channel that doesn't belong to any light
 ```
 
 - **Unlisted channels go to 0.** A scene is a complete look, not a change on top of
@@ -165,6 +170,8 @@ One `<channels> <value>` pair per line, written the same way as in `set`. Text a
 
 - **Easiest:** set up the look in the console, then `save <name>`. This writes
   `scenes/<name>.scene` and **overwrites** a file of that name without asking.
+  Channels that belong to a light are saved by name (`c1 white 255`); any others are
+  saved as raw channels.
 - **By hand:** create `scenes/<name>.scene` in any text editor.
 
 Names may use only letters, digits, `-` and `_`.
@@ -221,39 +228,134 @@ Or at startup: `python dmx.py --play demo`.
 
 ## Using several lights
 
-Each light uses a block of consecutive channels starting at its **DMX address**. Give
-each light its own block so the blocks don't overlap: the next light's address is the
-previous address plus that light's channel count.
+### DMX addresses
 
-Example with three types of light using 8, 7 and 4 channels:
-
-| Lights | Channels each | Addresses | Channels used |
-|---|---|---|---|
-| Type A ×4 | 8 | 1, 9, 17, 25 | 1–32 |
-| Type B ×6 | 7 | 33, 40, 47, 54, 61, 68 | 33–74 |
-| Type C ×2 | 4 | 75, 79 | 75–82 |
-
-Here light B2's red channel would be its address plus the red channel's position minus
-1. For example, if red is the 2nd channel, B2's red is channel 40 + 2 − 1 = 41.
+Each light uses a block of consecutive channels starting at its **DMX address**, which
+you set on the light itself. Give each light its own block so the blocks don't overlap:
+the next light's address is the previous address plus that light's channel count.
 
 - **Set every light of a type to the same channel mode,** so they all use the same
   number of channels.
 - **Lights at the same address** do exactly the same thing. That's useful when you
   never need them to differ.
-- **Leaving gaps** (for example starting each type at 1, 101, 201) makes addresses
-  easier to remember and leaves room to add lights.
+- **Leaving gaps** between types (for example 1, 21, 31) makes addresses easier to
+  remember and leaves room to add lights.
 
-A scene for several lights just lists every channel involved, so it can help to add
-comments naming the lights:
+### The fixtures file
+
+`fixtures.txt`, next to `dmx.py`, describes your lights so you can control them by
+name and function instead of channel numbers. It has three kinds of line:
+
+| Line | Meaning |
+|---|---|
+| `type <name> <functions...>` | A kind of light, and what each of its channels does, in order |
+| `fixture <name> <type> <address>` | One light: its name, type and DMX start address |
+| `group <name> <members...>` | A named set of lights, types or earlier groups |
+
+The included file is set up for 12 lights:
 
 ```
-# scenes/stage_blue.scene
-# A1-A4 (8 ch: dimmer red green blue white strobe mode macro)
-1,9,17,25 255       # dimmers
-4,12,20,28 255      # blue
-# C1-C2 (4 ch: dimmer red green blue)
-75,79 255
-78,82 255
+type rgb3    red green blue
+type rgb5    dimmer red green blue strobe
+type rgbw6   dimmer red green blue white strobe
+
+fixture a1  rgb3  1        # a1-a6 at 1, 4, 7, 10, 13, 16
+...
+fixture b1  rgb5  21       # b1-b2 at 21, 26
+...
+fixture c1  rgbw6 31       # c1-c4 at 31, 37, 43, 49
+...
+
+group odd      a1 a3 a5 c1 c3
+group even     a2 a4 a6 c2 c4
+group dimmable rgb5 rgbw6
+```
+
+| Type | Lights | Addresses (set on each light) | Channels |
+|---|---|---|---|
+| `rgb3` | a1–a6 | 1, 4, 7, 10, 13, 16 | 1–18 |
+| `rgb5` | b1–b2 | 21, 26 | 21–30 |
+| `rgbw6` | c1–c4 | 31, 37, 43, 49 | 31–54 |
+
+**Rules for the fixtures file:**
+- **Names** start with a letter and use only letters, digits, `-` and `_`. Every
+  name must be different, and `all` and `color` are reserved.
+- **Any function name works** (`dimmer`, `strobe`, `mode`, `pan`...). The names
+  `red`, `green`, `blue`, `white` and `dimmer` have extra meaning for `color`.
+- **Order matters:** define a type before the lights that use it, and lights before
+  the groups that contain them.
+- **Checked when loaded:** the file is checked at startup and on `reload`. Overlapping
+  addresses, channels past 512, unknown types and repeated names are reported with
+  the line number.
+- **If the file is missing,** everything works as before with raw channels.
+
+After editing the file, type `reload` in the console, or restart it.
+
+### Choosing lights
+
+Wherever a command or scene asks for `<lights>`, you can write:
+
+| You write | Selects |
+|---|---|
+| `c2` | One light |
+| `rgbw6` | A type: every light of that type |
+| `dimmable` | A group |
+| `all` | Every light |
+| `a1,a3,rgb5` | A comma list of any of the above |
+
+### Light commands
+
+| Command | Example |
+|---|---|
+| `set <lights> <function> <value>` | `set rgbw6 white 50%` |
+| `fade <lights> <function> <value> <secs>` | `fade all dimmer 0 3` |
+| `set <lights> color <color>` | `set all color warm` |
+| `fade <lights> color <color> <secs>` | `fade odd color blue 2` |
+| `show <lights>` | `show c1,c2` lists each light's values by function |
+| `fixtures` | List the types, lights, addresses and groups |
+| `reload` | Re-read `fixtures.txt` |
+
+Lights that don't have the function are skipped, with a note saying which.
+`set all dimmer 0` changes only the `rgb5` and `rgbw6` lights, for example. If none of
+the selected lights has the function, you get an error.
+
+### Colors
+
+`color` sets a light's red, green, blue and (if it has one) white channels together.
+
+- **Names:** `red`, `green`, `blue`, `white`, `warm`, `amber`, `orange`, `yellow`,
+  `cyan`, `magenta`, `purple`, `pink`, `off`.
+- **Custom values:** `r,g,b` or `r,g,b,w`, each 0–255. For example
+  `set a1 color 255,80,0`.
+- **White channels:** lights with one use it for the white part of a color. Lights
+  without one mix it from red, green and blue.
+- **Dimmers:** if a light's dimmer is at 0, `color` raises it to full so the color
+  shows. A dimmer above 0 is left alone.
+
+Strobe values mean different things on different lights. On most, `0` is "no strobe";
+check the manual for the ranges.
+
+### Example: a scene and a sequence by name
+
+```
+# scenes/split.scene
+odd  color blue
+even color red
+c1,c2,c3,c4 white 40%
+```
+
+```
+# scenes/split_swap.scene
+odd  color red
+even color blue
+c1,c2,c3,c4 white 40%
+```
+
+```
+# scenes/swap.seq
+split       2  3
+split_swap  2  3
+loop
 ```
 
 ## How it works
@@ -283,4 +385,6 @@ through its COM port, because the COM port can't produce DMX's break timing reli
 | Commands work but the lights don't react | Check the wiring (GND/B swapped is common), try swapping A and B, check each light is in DMX mode at the right address, and raise the dimmer channel. |
 | The light flickers or acts randomly | Add a 120 Ω terminator on the last light, check the cables, and make sure lights' channel blocks don't overlap. |
 | `Error: scene not found` | The file must be `scenes/<name>.scene` next to `dmx.py`; type the name without `.scene`. |
-| `Error: <file> line N: ...` | Fix that line in the scene or sequence file; nothing was applied. |
+| `Error: <file> line N: ...` | Fix that line in the scene, sequence or fixtures file; nothing was applied. |
+| `unknown light, type or group` | Type `fixtures` to see the names; after editing `fixtures.txt`, type `reload`. |
+| One light shows another light's colors | Its address on the light doesn't match `fixtures.txt`. |

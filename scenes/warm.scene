@@ -1,5 +1,3 @@
-# Example: dim warm white (1=dimmer 2=red 3=green 4=blue)
-1 60%
-2 255
-3 160
-4 60
+# Example: dim warm white. The rgbw6 lights use their white channel; the others mix it.
+all color warm
+dimmable dimmer 60%
