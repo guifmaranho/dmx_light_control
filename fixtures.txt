@@ -11,28 +11,37 @@
 type rgb3    red green blue
 type rgb5    dimmer red green blue strobe
 type rgbw6   dimmer red green blue white strobe
+type bl on
+type sm smoke
 
 # ---- Lights ----
-# 6 x 3-channel lights at 1-18
-fixture a1  rgb3  1
-fixture a2  rgb3  4
-fixture a3  rgb3  7
-fixture a4  rgb3  10
-fixture a5  rgb3  13
-fixture a6  rgb3  16
+# 6 x 3-channel floor lights, every 16 channels from 33 (channels 33-115)
+fixture a1  rgb3  33
+fixture a2  rgb3  49
+fixture a3  rgb3  65
+fixture a4  rgb3  81
+fixture a5  rgb3  97
+fixture a6  rgb3  113
 
-# 2 x 5-channel lights at 21-30
-fixture b1  rgb5  21
-fixture b2  rgb5  26
+# 4 x 6-channel ceiling lights at 1, 17, 129, 145 (channels 1-22 and 129-150)
+fixture b1  rgbw6 1
+fixture b2  rgbw6 17
+fixture b3  rgbw6 129
+fixture b4  rgbw6 145
 
-# 4 x 6-channel lights at 31-54
-fixture c1  rgbw6 31
-fixture c2  rgbw6 67
-fixture c3  rgbw6 43
-fixture c4  rgbw6 49
+# 2 x 5-channel lights at 161, 177 (channels 161-165 and 177-181)
+fixture c1  rgb5  161
+fixture c2  rgb5  177
+
+# 2 x 1-channel black lights at 193, 194
+fixture d1 bl 193
+fixture d2 bl 194
+
+# 1-channel smoke machine at 195
+fixture e1 sm 195
 
 # ---- Groups ----
-# Example groups: rename or replace them to match where the lights are placed.
-group odd      a1 a3 a5 c1 c3
-group even     a2 a4 a6 c2 c4
+group floor      a1 a2 a3 a4 a5 a6
+group ceiling     b1 b2 b3 b4
+group blacklight d1 d2
 group dimmable rgb5 rgbw6

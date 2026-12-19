@@ -1,8 +1,9 @@
 # dmx_light_control
 
 A small command-line DMX512 console for Windows that drives DMX lights through a
-cheap FTDI-based USB-to-RS485 adapter ("Open DMX" style). You can set channels by
-hand, save and recall scenes, and play timed sequences of scenes.
+cheap FTDI-based USB-to-RS485 adapter ("Open DMX" style). You can control lights by
+name and function (`set ceiling color blue`) or by raw channel, save and recall
+scenes, and play timed sequences of scenes.
 
 - [Requirements](#requirements)
 - [Wiring](#wiring)
@@ -11,6 +12,7 @@ hand, save and recall scenes, and play timed sequences of scenes.
 - [Scenes](#scenes)
 - [Sequences](#sequences)
 - [Using several lights](#using-several-lights)
+  - [Fixture list](#fixture-list)
 - [How it works](#how-it-works)
 - [Troubleshooting](#troubleshooting)
 
@@ -88,19 +90,36 @@ on each light: some go dark, some hold their last look.
 
 **Values** are `0`–`255`, or a percentage such as `50%`.
 
+**Lights** (`<lights>`) are names from `fixtures.txt`: a light (`b1`), a type
+(`rgbw6`), a group (`ceiling`), `all`, or a comma list (`a1,a3,rgb5`). See
+[Choosing lights](#choosing-lights).
+
+**All commands:**
+
 | Command | What it does | Example |
 |---|---|---|
+| **Raw channels** | | |
 | `set <channels> <value>` | Set channels at once | `set 1 255`, `set 2-4 50%` |
 | `fade <channels> <value> <secs>` | Fade channels to a value | `fade 1 0 2.5` |
+| **Lights by name** | | |
+| `set <lights> <function> <value>` | Set one function on the selected lights | `set ceiling white 50%` |
+| `fade <lights> <function> <value> <secs>` | Fade one function on the selected lights | `fade all dimmer 0 3` |
+| `set <lights> color <color>` | Set a color (see [Colors](#colors)) | `set floor color warm` |
+| `fade <lights> color <color> <secs>` | Fade to a color | `fade b1,b2 color blue 2` |
+| **Looking at the output** | | |
 | `show` | List channels that aren't 0, the frames sent, and what's playing | `show` |
-| `blackout` | Set every channel to 0 | `blackout` |
+| `show <lights>` | Each selected light's values, by function | `show c1,c2` |
+| `fixtures` | List the types, lights, addresses and groups from `fixtures.txt` | `fixtures` |
+| `reload` | Re-read `fixtures.txt` after editing it | `reload` |
+| **Scenes and sequences** | | |
 | `scene <name> [secs]` | Load a scene, optionally fading over *secs* | `scene warm`, `scene blue 2` |
-| `save <name>` | Save the current values as a scene | `save mylook` |
+| `save <name>` | Save the current values as a scene (overwrites) | `save mylook` |
 | `play <name>` | Run a sequence in the background | `play demo` |
 | `stop` | Stop the running sequence | `stop` |
 | `list` | List available scenes and sequences | `list` |
-| `fixtures`, `reload`, `show <lights>` | See [Light commands](#light-commands) | `fixtures` |
-| `help` | Show the command summary | `help` |
+| **Other** | | |
+| `blackout` | Set every channel to 0 (also stops the smoke machine) | `blackout` |
+| `help` | Show the command summary (`?` also works) | `help` |
 | `quit` | Black out and exit (`exit` and `q` also work) | `quit` |
 
 Fades run in the background, so the prompt returns at once. A `set` on a channel that
@@ -158,7 +177,7 @@ Text after `#` is a comment.
 # scenes/warm.scene
 all color warm          # every light warm white
 dimmable dimmer 60%     # then the dimmers down to 60%
-30 128                  # a raw channel that doesn't belong to any light
+250 128                 # a raw channel that doesn't belong to any light
 ```
 
 - **Unlisted channels go to 0.** A scene is a complete look, not a change on top of
@@ -170,7 +189,7 @@ dimmable dimmer 60%     # then the dimmers down to 60%
 
 - **Easiest:** set up the look in the console, then `save <name>`. This writes
   `scenes/<name>.scene` and **overwrites** a file of that name without asking.
-  Channels that belong to a light are saved by name (`c1 white 255`); any others are
+  Channels that belong to a light are saved by name (`b1 white 255`); any others are
   saved as raw channels.
 - **By hand:** create `scenes/<name>.scene` in any text editor.
 
@@ -238,8 +257,10 @@ the next light's address is the previous address plus that light's channel count
   number of channels.
 - **Lights at the same address** do exactly the same thing. That's useful when you
   never need them to differ.
-- **Leaving gaps** between types (for example 1, 21, 31) makes addresses easier to
-  remember and leaves room to add lights.
+- **Matching a lighting desk:** many desks give each fixture button 16 channels, so
+  button *n* starts at address 16 × (*n* − 1) + 1: 1, 17, 33, 49… Putting each light at
+  the start of a button's block (as this setup does) means the same address works
+  from the desk and from `dmx.py`, so you can switch between them.
 
 ### The fixtures file
 
@@ -252,30 +273,77 @@ name and function instead of channel numbers. It has three kinds of line:
 | `fixture <name> <type> <address>` | One light: its name, type and DMX start address |
 | `group <name> <members...>` | A named set of lights, types or earlier groups |
 
-The included file is set up for 12 lights:
+The included file describes 15 devices: 12 color lights, 2 black lights and a smoke
+machine.
 
 ```
 type rgb3    red green blue
 type rgb5    dimmer red green blue strobe
 type rgbw6   dimmer red green blue white strobe
+type bl      on
+type sm      smoke
 
-fixture a1  rgb3  1        # a1-a6 at 1, 4, 7, 10, 13, 16
+fixture a1  rgb3  33       # a1-a6: floor lights, every 16 channels from 33
 ...
-fixture b1  rgb5  21       # b1-b2 at 21, 26
+fixture b1  rgbw6 1        # b1-b4: ceiling lights at 1, 17, 129, 145
 ...
-fixture c1  rgbw6 31       # c1-c4 at 31, 37, 43, 49
-...
+fixture c1  rgb5  161      # c1-c2 at 161, 177
+fixture c2  rgb5  177
+fixture d1  bl    193      # black lights at 193, 194
+fixture d2  bl    194
+fixture e1  sm    195      # smoke machine
 
-group odd      a1 a3 a5 c1 c3
-group even     a2 a4 a6 c2 c4
-group dimmable rgb5 rgbw6
+group floor      a1 a2 a3 a4 a5 a6
+group ceiling    b1 b2 b3 b4
+group blacklight d1 d2
+group dimmable   rgb5 rgbw6
 ```
 
-| Type | Lights | Addresses (set on each light) | Channels |
+**Types:**
+
+| Type | Device | Channels | Functions, in channel order |
 |---|---|---|---|
-| `rgb3` | a1–a6 | 1, 4, 7, 10, 13, 16 | 1–18 |
-| `rgb5` | b1–b2 | 21, 26 | 21–30 |
-| `rgbw6` | c1–c4 | 31, 37, 43, 49 | 31–54 |
+| `rgb3` | Color light | 3 | red, green, blue |
+| `rgb5` | Color light | 5 | dimmer, red, green, blue, strobe |
+| `rgbw6` | Color light with white | 6 | dimmer, red, green, blue, white, strobe |
+| `bl` | Black light | 1 | on |
+| `sm` | Smoke machine | 1 | smoke |
+
+**Groups:**
+
+| Group | Lights |
+|---|---|
+| `floor` | a1, a2, a3, a4, a5, a6 |
+| `ceiling` | b1, b2, b3, b4 |
+| `blacklight` | d1, d2 |
+| `dimmable` | b1, b2, b3, b4, c1, c2 (every `rgb5` and `rgbw6` light) |
+
+### Fixture list
+
+Every device in address order, with every channel it uses. The **desk button**
+column assumes a desk with 16 channels per fixture button. d1, d2 and e1 share
+button 13 (channels 193–208).
+
+| Name | Type | Address | Desk button | Channels |
+|---|---|---|---|---|
+| b1 | `rgbw6` | 1 | 1 | 1 dimmer, 2 red, 3 green, 4 blue, 5 white, 6 strobe |
+| b2 | `rgbw6` | 17 | 2 | 17 dimmer, 18 red, 19 green, 20 blue, 21 white, 22 strobe |
+| a1 | `rgb3` | 33 | 3 | 33 red, 34 green, 35 blue |
+| a2 | `rgb3` | 49 | 4 | 49 red, 50 green, 51 blue |
+| a3 | `rgb3` | 65 | 5 | 65 red, 66 green, 67 blue |
+| a4 | `rgb3` | 81 | 6 | 81 red, 82 green, 83 blue |
+| a5 | `rgb3` | 97 | 7 | 97 red, 98 green, 99 blue |
+| a6 | `rgb3` | 113 | 8 | 113 red, 114 green, 115 blue |
+| b3 | `rgbw6` | 129 | 9 | 129 dimmer, 130 red, 131 green, 132 blue, 133 white, 134 strobe |
+| b4 | `rgbw6` | 145 | 10 | 145 dimmer, 146 red, 147 green, 148 blue, 149 white, 150 strobe |
+| c1 | `rgb5` | 161 | 11 | 161 dimmer, 162 red, 163 green, 164 blue, 165 strobe |
+| c2 | `rgb5` | 177 | 12 | 177 dimmer, 178 red, 179 green, 180 blue, 181 strobe |
+| d1 | `bl` | 193 | 13 | 193 on |
+| d2 | `bl` | 194 | 13 | 194 on |
+| e1 | `sm` | 195 | 13 | 195 smoke |
+
+Set each device to the address in this table. If you change `fixtures.txt`, update
+this table too, or check the live version with the `fixtures` command.
 
 **Rules for the fixtures file:**
 - **Names** start with a letter and use only letters, digits, `-` and `_`. Every
@@ -310,7 +378,9 @@ Wherever a command or scene asks for `<lights>`, you can write:
 | `set <lights> <function> <value>` | `set rgbw6 white 50%` |
 | `fade <lights> <function> <value> <secs>` | `fade all dimmer 0 3` |
 | `set <lights> color <color>` | `set all color warm` |
-| `fade <lights> color <color> <secs>` | `fade odd color blue 2` |
+| `fade <lights> color <color> <secs>` | `fade floor color blue 2` |
+| `set <lights> on <value>` | `set blacklight on 255` |
+| `set <lights> smoke <value>` | `set e1 smoke 255` (and `set e1 smoke 0` to stop) |
 | `show <lights>` | `show c1,c2` lists each light's values by function |
 | `fixtures` | List the types, lights, addresses and groups |
 | `reload` | Re-read `fixtures.txt` |
@@ -318,6 +388,10 @@ Wherever a command or scene asks for `<lights>`, you can write:
 Lights that don't have the function are skipped, with a note saying which.
 `set all dimmer 0` changes only the `rgb5` and `rgbw6` lights, for example. If none of
 the selected lights has the function, you get an error.
+
+**Smoke machine:** anything that sets channel 195 to 0 stops it: `set e1 smoke 0`,
+`blackout`, `quit`, and any scene that doesn't list `e1`. Be careful putting it in a
+looping sequence, because it fires again on every loop.
 
 ### Colors
 
@@ -331,6 +405,8 @@ the selected lights has the function, you get an error.
   without one mix it from red, green and blue.
 - **Dimmers:** if a light's dimmer is at 0, `color` raises it to full so the color
   shows. A dimmer above 0 is left alone.
+- **No color channels:** the black lights and the smoke machine are skipped, so
+  `set all color red` is safe. Use `on` and `smoke` for those.
 
 Strobe values mean different things on different lights. On most, `0` is "no strobe";
 check the manual for the ranges.
@@ -339,16 +415,17 @@ check the manual for the ranges.
 
 ```
 # scenes/split.scene
-odd  color blue
-even color red
-c1,c2,c3,c4 white 40%
+floor   color blue
+ceiling color red
+ceiling white 40%
 ```
 
 ```
 # scenes/split_swap.scene
-odd  color red
-even color blue
-c1,c2,c3,c4 white 40%
+floor   color red
+ceiling color blue
+ceiling white 40%
+blacklight on 255
 ```
 
 ```
