@@ -340,7 +340,7 @@ button 13 (channels 193–208).
 | c2 | `rgb5` | 177 | 12 | 177 dimmer, 178 red, 179 green, 180 blue, 181 strobe |
 | d1 | `bl` | 161 | 11 | 161 on (No C1 only) |
 | d1 | `bl` | 193 | NA | 193 on |
-| e1 | `sm` | 162 | 12 | 162 smoke (No C1 only) |
+| e1 | `sm` | 162 | 12 | 162 smoke (No C2 only) |
 | e1 | `sm` | 193 | NA | 193 smoke |
 
 Set each device to the address in this table. If you change `fixtures.txt`, update
