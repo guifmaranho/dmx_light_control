@@ -13,6 +13,7 @@ scenes, and play timed sequences of scenes.
 - [Sequences](#sequences)
 - [Using several lights](#using-several-lights)
   - [Fixture list](#fixture-list)
+- [ESP32 relays: smoke machine and black lights](#esp32-relays-smoke-machine-and-black-lights)
 - [How it works](#how-it-works)
 - [Troubleshooting](#troubleshooting)
 
@@ -91,7 +92,7 @@ on each light: some go dark, some hold their last look.
 **Values** are `0`–`255`, or a percentage such as `50%`.
 
 **Lights** (`<lights>`) are names from `fixtures.txt`: a light (`b1`), a type
-(`rgbw6`), a group (`ceiling`), `all`, or a comma list (`a1,a3,rgb5`). See
+(`rgbw6`), a group (`ceiling`), `all`, or a comma list (`a1,a3,rgbw6`). See
 [Choosing lights](#choosing-lights).
 
 **All commands:**
@@ -108,7 +109,7 @@ on each light: some go dark, some hold their last look.
 | `fade <lights> color <color> <secs>` | Fade to a color | `fade b1,b2 color blue 2` |
 | **Looking at the output** | | |
 | `show` | List channels that aren't 0, the frames sent, and what's playing | `show` |
-| `show <lights>` | Each selected light's values, by function | `show c1,c2` |
+| `show <lights>` | Each selected light's values, by function | `show b1,b2` |
 | `fixtures` | List the types, lights, addresses and groups from `fixtures.txt` | `fixtures` |
 | `reload` | Re-read `fixtures.txt` after editing it | `reload` |
 | **Scenes and sequences** | | |
@@ -273,8 +274,10 @@ name and function instead of channel numbers. It has three kinds of line:
 | `fixture <name> <type> <address>` | One light: its name, type and DMX start address |
 | `group <name> <members...>` | A named set of lights, types or earlier groups |
 
-The included file describes 15 devices: 12 color lights, 2 black lights and a smoke
-machine.
+The included file describes 12 devices: 10 color lights, a black light and a smoke
+machine. The two `rgb5` lights (c1, c2) are commented out while they're disconnected,
+and the black light and smoke machine use their channels (see the
+[fixture list](#fixture-list)).
 
 ```
 type rgb3    red green blue
@@ -287,15 +290,13 @@ fixture a1  rgb3  33       # a1-a6: floor lights, every 16 channels from 33
 ...
 fixture b1  rgbw6 1        # b1-b4: ceiling lights at 1, 17, 129, 145
 ...
-fixture c1  rgb5  161      # c1-c2 at 161, 177
-fixture c2  rgb5  177
-fixture d1  bl    193      # black lights at 193, 194
-fixture d2  bl    194
-fixture e1  sm    195      # smoke machine
+#fixture c1  rgb5  161     # c1-c2: disconnected for now
+#fixture c2  rgb5  177
+fixture d1  bl    161      # black light
+fixture e1  sm    162      # smoke machine
 
 group floor      a1 a2 a3 a4 a5 a6
 group ceiling    b1 b2 b3 b4
-group blacklight d1 d2
 group dimmable   rgb5 rgbw6
 ```
 
@@ -315,14 +316,17 @@ group dimmable   rgb5 rgbw6
 |---|---|
 | `floor` | a1, a2, a3, a4, a5, a6 |
 | `ceiling` | b1, b2, b3, b4 |
-| `blacklight` | d1, d2 |
-| `dimmable` | b1, b2, b3, b4, c1, c2 (every `rgb5` and `rgbw6` light) |
+| `dimmable` | Every `rgb5` and `rgbw6` light: b1, b2, b3, b4 now, plus c1, c2 when they're connected |
 
 ### Fixture list
 
 Every device in address order, with every channel it uses. The **desk button**
-column assumes a desk with 16 channels per fixture button. d1, d2 and e1 share
-button 13 (channels 193–208).
+column assumes a desk with 16 channels per fixture button.
+
+d1 and e1 have two possible addresses. While c1 and c2 are disconnected, they use c1's
+block (161 and 162, both on button 11). When c1 and c2 are connected again, move them
+to 193 and 194, and change their addresses in `fixtures.txt` and on each ESP32 unit's
+web page. If you forget, the script refuses to start and reports the overlap.
 
 | Name | Type | Address | Desk button | Channels |
 |---|---|---|---|---|
@@ -340,8 +344,8 @@ button 13 (channels 193–208).
 | c2 | `rgb5` | 177 | 12 | 177 dimmer, 178 red, 179 green, 180 blue, 181 strobe |
 | d1 | `bl` | 161 | 11 | 161 on (No C1 only) |
 | d1 | `bl` | 193 | NA | 193 on |
-| e1 | `sm` | 162 | 12 | 162 smoke (No C2 only) |
-| e1 | `sm` | 193 | NA | 193 smoke |
+| e1 | `sm` | 162 | 11 | 162 smoke (No C2 only) |
+| e1 | `sm` | 194 | NA | 194 smoke |
 
 Set each device to the address in this table. If you change `fixtures.txt`, update
 this table too, or check the live version with the `fixtures` command.
@@ -366,11 +370,11 @@ Wherever a command or scene asks for `<lights>`, you can write:
 
 | You write | Selects |
 |---|---|
-| `c2` | One light |
+| `b2` | One light |
 | `rgbw6` | A type: every light of that type |
 | `dimmable` | A group |
 | `all` | Every light |
-| `a1,a3,rgb5` | A comma list of any of the above |
+| `a1,a3,rgbw6` | A comma list of any of the above |
 
 ### Light commands
 
@@ -380,17 +384,17 @@ Wherever a command or scene asks for `<lights>`, you can write:
 | `fade <lights> <function> <value> <secs>` | `fade all dimmer 0 3` |
 | `set <lights> color <color>` | `set all color warm` |
 | `fade <lights> color <color> <secs>` | `fade floor color blue 2` |
-| `set <lights> on <value>` | `set blacklight on 255` |
+| `set <lights> on <value>` | `set d1 on 255` |
 | `set <lights> smoke <value>` | `set e1 smoke 255` (and `set e1 smoke 0` to stop) |
-| `show <lights>` | `show c1,c2` lists each light's values by function |
+| `show <lights>` | `show b1,b2` lists each light's values by function |
 | `fixtures` | List the types, lights, addresses and groups |
 | `reload` | Re-read `fixtures.txt` |
 
 Lights that don't have the function are skipped, with a note saying which.
-`set all dimmer 0` changes only the `rgb5` and `rgbw6` lights, for example. If none of
-the selected lights has the function, you get an error.
+`set all dimmer 0` changes only the lights that have a dimmer (the `rgb5` and `rgbw6`
+lights), for example. If none of the selected lights has the function, you get an error.
 
-**Smoke machine:** anything that sets channel 195 to 0 stops it: `set e1 smoke 0`,
+**Smoke machine:** anything that sets e1's channel to 0 stops it: `set e1 smoke 0`,
 `blackout`, `quit`, and any scene that doesn't list `e1`. Be careful putting it in a
 looping sequence, because it fires again on every loop.
 
@@ -426,7 +430,7 @@ ceiling white 40%
 floor   color red
 ceiling color blue
 ceiling white 40%
-blacklight on 255
+d1 on 255
 ```
 
 ```
@@ -435,6 +439,28 @@ split       2  3
 split_swap  2  3
 loop
 ```
+
+## ESP32 relays: smoke machine and black lights
+
+The smoke machine and the black lights have no DMX input. Each one is controlled by
+its own ESP32 unit on the DMX chain: the unit reads one DMX channel and switches a
+relay.
+
+| Device | Fixture in `fixtures.txt` | What the relay does | On / off |
+|---|---|---|---|
+| Smoke machine | `e1` (type `sm`) | Presses the remote's fire button | `set e1 smoke 255` / `set e1 smoke 0` |
+| Black light | `d1` (type `bl`) | Switches the light's mains power | `set d1 on 255` / `set d1 on 0` |
+
+- **Thresholds:** a value of 140 or more turns the relay on, and 115 or less turns it
+  off. In between, it keeps its previous state.
+- **Smoke-machine safety:** the fog unit turns off if the DMX signal stops for 1
+  second, and never fires for more than 10 seconds in a row.
+- **Matching the channels:** set each unit's DMX channel on its web page to the
+  address of its fixture in `fixtures.txt`.
+
+**Firmware, wiring, flashing and the web page:** see the
+[ESP32 relay README](esp32/README.md). The firmware is
+[`esp32/dmx_relay/dmx_relay.ino`](esp32/dmx_relay/dmx_relay.ino).
 
 ## How it works
 
